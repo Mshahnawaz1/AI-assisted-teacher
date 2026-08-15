@@ -6,21 +6,8 @@ This file tracks live status. It changes constantly as work happens — the stab
 
 ## Current Status
 
-**Active phase:** Phase 1 — Core `/evaluate` (in review)
+**Active phase:** Phase 2 — Core `/generate` (to do)
 **Last updated:** 2026-08-16
-
----
-
-## Change Log
-
-| Date | Change |
-|---|---|
-| 2026-08-16 | Phase 1 initial build: FastAPI skeleton, LangChain/OpenRouter wiring, `/evaluate` endpoint, schemas, tests |
-| 2026-08-16 | Fix: `config.py` field names aligned with `.env` (`openrouter_model`, `openrouter_base_url`); added `extra="ignore"` |
-| 2026-08-16 | Fix: `score` type changed `int` → `float` in `EvaluateResponse` |
-| 2026-08-16 | Fix: `llm.py` reads `base_url` and `model` from settings instead of hardcoding |
-| 2026-08-16 | Fix: `evaluator.py` wraps sync LangChain call in `run_in_executor` to avoid blocking event loop |
-| 2026-08-16 | Fix: tests rewritten — mock at router boundary via `AsyncMock`; expanded from 3 → 9 cases |
 
 ---
 
@@ -31,7 +18,8 @@ This file tracks live status. It changes constantly as work happens — the stab
 - [x] Structured LLM evaluation call (score, explanation, correct/missing/incorrect concepts)
 - [x] Pydantic request/response schemas
 - [x] Input validation + graceful error handling
-- [x] Tests written (LLM mocked) — 9 test cases, all passing
+- [x] Run the main.py to check if all things are working.
+- [x] Tests written, all passing
 - [x] README updated with Phase 1 setup/run instructions
 
 ## Phase 2 — Core `/generate` (Challenge 2)
@@ -77,3 +65,13 @@ This file tracks live status. It changes constantly as work happens — the stab
 ## Known Issues / Blockers
 
 - None.
+
+---
+
+## Change Log
+
+- **2026-08-16** — Phase 1 complete. Implemented `app/core/config.py`, `app/core/llm.py`,
+  `app/schemas/evaluate.py`, `app/services/evaluator.py`, `app/routers/evaluate.py`,
+  `app/main.py`, `tests/test_evaluate.py`. 13 tests written and passing. README updated.
+  Evaluator uses `with_structured_output` with automatic JSON-prompt fallback for
+  models that don't support JSON-schema mode (e.g. `inclusionai/ling-3.0-flash`).
