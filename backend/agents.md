@@ -131,3 +131,71 @@ After each phase: update `README.md` with what's implemented, how to run/test it
 - At least 5 meaningful test cases total.
 - Short written explanation of the AI model/API chosen and why.
 - Known limitations and suggested future improvements.
+
+---
+
+## 7. Coding Conventions (follow in every phase)
+
+These rules apply to every file you create or modify. They are non-negotiable and must be enforced consistently across all phases.
+
+### File headers
+- Every Python file **must** start with a one-line module docstring (or a short multi-line one) that describes what the file does and why it exists.
+  ```python
+  """Shared PDF text-extraction utility used by the generator and analyzer."""
+  ```
+- Do not add author names, dates, or boilerplate copyright blocks.
+
+### Imports
+- Group imports in three blocks separated by a blank line: stdlib → third-party → local (`app.*`).
+- Use `from __future__ import annotations` at the top of every file that uses type hints (enables PEP 604 union syntax on Python 3.10+).
+- Never use wildcard imports (`from module import *`).
+
+### Naming
+- Module / file names: `snake_case.py`.
+- Classes: `PascalCase`. Pydantic models follow the same rule.
+- Private/internal symbols (not exported): prefix with a single underscore (`_node_extract`, `_LLMEvalResult`).
+- Constants: `UPPER_SNAKE_CASE`.
+
+### Functions and classes
+- Every public function and class **must** have a docstring. Private helpers need one only if their purpose isn't obvious from the name.
+- Prefer small, single-responsibility functions. If a function exceeds ~40 lines, consider splitting it.
+- Async functions that shell out to synchronous LangChain / LangGraph calls must use `asyncio.get_event_loop().run_in_executor(None, fn)` — never `asyncio.run()` inside an async context.
+
+### Pydantic models
+- Define separate models for LLM-internal use (prefix with `_`) and public API use (no prefix).
+- Always provide a `Field(...)` with a `description=` for every field that appears in an API response — Swagger picks this up.
+- Use `default_factory=list` for list fields, not `default=[]`.
+
+### Error handling
+- Routers catch exceptions and map them to appropriate HTTP codes:
+  - `ValueError` from the service layer → `422 Unprocessable Content`
+  - Unexpected / LLM errors → `502 Bad Gateway`
+  - Wrong file type → `415 Unsupported Media Type`
+  - File too large → `413 Request Entity Too Large`
+- Service layer raises `ValueError` for predictable user-input problems (empty PDF, no text). All other exceptions propagate naturally to the router.
+
+### Prompts
+- Keep prompts as module-level constants (`_SYSTEM_PROMPT`, `_HUMAN_TEMPLATE`).
+- Instruct the LLM to respond with JSON only — "no markdown, no prose outside the JSON".
+- Always use `with_structured_output(PydanticModel)` as the primary strategy; fall back to manual JSON extraction only when necessary (as in the evaluator).
+
+### LangGraph
+- Use LangGraph only where a genuine multi-step loop is needed (currently: `/generate`).
+- Always define a `_GraphState(TypedDict)` for graph state — no untyped dicts.
+- Name nodes descriptively: `extract`, `generate`, not `node1`, `step_a`.
+- Cap retries with a constant (`_MAX_RETRIES`) so the graph can never loop indefinitely.
+
+### Tests
+- All LLM calls **must** be mocked. No real API calls in tests.
+- Patch at the router level (`app.routers.<module>.<function>`) so the test exercises the full HTTP stack.
+- Group tests in classes: `TestXxxValidRequests`, `TestXxxInputValidation`, `TestXxxErrorHandling`.
+- Every test has a one-line docstring explaining what it asserts.
+
+### Comments
+- Prefer descriptive names over explanatory comments.
+- Use section separator comments (`# ── Section name ──`) to divide large files into logical blocks. Keep them consistent with the existing style.
+- Do not leave `TODO`, `FIXME`, or commented-out code in committed files.
+
+### Dependencies
+- Add new packages with `uv add <package>` — never edit `pyproject.toml` by hand.
+- Use the project virtual environment (`uv run ...`) for all commands.
