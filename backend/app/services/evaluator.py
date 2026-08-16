@@ -16,14 +16,13 @@ open-weight models that only support plain completion.
 from __future__ import annotations
 
 import asyncio
-import json
-import re
 from functools import partial
 
 from langchain_core.messages import BaseMessage
 from langchain_core.prompts import ChatPromptTemplate
 
 from app.core.llm import get_llm
+from app.services.utils import extract_json
 from app.schemas.evaluate import EvaluateResponse, _LLMEvalResult
 
 # ── Prompt ────────────────────────────────────────────────────────────────────
@@ -79,23 +78,6 @@ _PROMPT = ChatPromptTemplate.from_messages(
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _extract_json(text: str) -> dict:
-    """Pull the first JSON object out of a (possibly noisy) LLM response."""
-    # Try direct parse first
-    try:
-        return json.loads(text.strip())
-    except json.JSONDecodeError:
-        pass
-    # Try to find JSON inside a markdown code block
-    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
-    if m:
-        return json.loads(m.group(1))
-    # Find the outermost {...} in the response
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if m:
-        return json.loads(m.group(0))
-    raise ValueError(f"No JSON object found in LLM response: {text!r}")
-
 
 def _parse_result(data: dict) -> _LLMEvalResult:
     return _LLMEvalResult(
@@ -135,7 +117,7 @@ def _run_evaluation(
     chain = _PROMPT | llm
     message: BaseMessage = chain.invoke(invoke_kwargs)
     text = message.content if hasattr(message, "content") else str(message)
-    data = _extract_json(str(text))
+    data = extract_json(str(text))
     return _parse_result(data)
 
 

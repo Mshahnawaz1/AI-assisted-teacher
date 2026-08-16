@@ -1,0 +1,20 @@
+Evaluator_data:
+  - question: "Explain why the sky appears blue during the day."
+    reference_answer: "Sunlight contains all colors of the visible spectrum. When it enters the atmosphere, it collides with gas molecules (mainly nitrogen and oxygen). Shorter wavelengths like blue and violet scatter more than longer wavelengths (Rayleigh scattering). Our eyes are more sensitive to blue than violet, so the sky appears blue."
+    student_answer: "The sky is blue because sunlight hits gas molecules in the atmosphere and blue light gets scattered more than other colors since it has a shorter wavelength."
+
+  - question: "Solve for x: 2x + 5 = 17"
+    reference_answer: "2x + 5 = 17 → 2x = 12 → x = 6"
+    student_answer: "x = 6"
+
+  - question: "What is the central theme of George Orwell's 1984?"
+    reference_answer: "The novel explores the dangers of totalitarianism, mass surveillance, and the manipulation of truth and language by an oppressive state to control individual thought and freedom."
+    student_answer: "1984 shows how a powerful government can control what people think by rewriting history and watching everyone all the time, so no one can trust their own memory or speak freely."
+
+  - question: "What is the difference between HTTP and HTTPS?"
+    reference_answer: "HTTPS is HTTP layered with SSL/TLS encryption, which secures data in transit between client and server, preventing eavesdropping and tampering. HTTP transmits data in plaintext."
+    student_answer: "HTTPS is just a newer, faster version of HTTP used by modern browsers."
+
+  - question: "State Newton's Third Law of Motion."
+    reference_answer: "For every action, there is an equal and opposite reaction."
+    student_answer: "Gravity pulls objects toward the Earth."

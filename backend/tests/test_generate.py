@@ -17,7 +17,7 @@ from app.schemas.generate import (
     _TopicPattern,
 )
 from app.services.generator import _run_generation
-from app.services.pdf import extract_text_from_pdf
+from app.services.utils import extract_text_from_pdf
 
 client = TestClient(app)
 

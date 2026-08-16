@@ -17,13 +17,11 @@ class EvaluateResponse(BaseModel):
     incorrect_concepts: list[str] = Field(default_factory=list, description="Concepts the student stated incorrectly or inaccurately.")
 
 
-# ── Internal schema used by the LLM structured-output call ────────────────────
-
 class _LLMEvalResult(BaseModel):
     """Schema the LLM must fill in — mirrors EvaluateResponse."""
 
     score: float = Field(..., ge=0, le=10)
     explanation: str
-    correct_concepts: list[str] = Field(default_factory=list)
-    missing_concepts: list[str] = Field(default_factory=list)
-    incorrect_concepts: list[str] = Field(default_factory=list)
+    correct_concepts: list[str]
+    missing_concepts: list[str] 
+    incorrect_concepts: list[str]

@@ -6,7 +6,6 @@ uv run pytest tests/test_llm.py -s
 """
 
 
-import pytest
 from app.core.llm import  get_llm
 
 PROMPT = "What is AI? Answer in less than 30 words."
