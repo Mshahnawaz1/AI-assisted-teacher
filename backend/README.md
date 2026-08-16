@@ -16,6 +16,12 @@ Accepts one or more previous-year exam PDF files and generates new, original
 questions using a bounded LangGraph flow: extract patterns → generate candidates
 → retry once if short.
 
+## Phase 3 — `/analyze` (Spelling Error Detection & Annotation) ✅
+
+Accepts a PDF, PNG, or JPG document; runs OCR (RapidOCR) + rule-based
+spellchecking (pyspellchecker); highlights errors; returns structured error list
+and a base64-encoded annotated document — **no LLM required**.
+
 ---
 
 ## Setup
@@ -177,14 +183,79 @@ curl -X POST http://127.0.0.1:8000/generate \
 
 ---
 
+## API Reference — Phase 3
+
+### `POST /analyze`
+
+Detect spelling errors in a PDF, PNG, or JPG document, annotate the original,
+and return a structured error report.
+
+**Request** — `multipart/form-data`
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `file` | `File` | ✅ | PDF, PNG, or JPG document (max 20 MB) |
+
+**Sample request**
+
+```bash
+# PNG image
+curl -X POST http://127.0.0.1:8000/analyze \
+  -F "file=@scan.png"
+
+# PDF document
+curl -X POST http://127.0.0.1:8000/analyze \
+  -F "file=@essay.pdf"
+```
+
+**Sample response `200`**
+
+```json
+{
+  "format": "pdf",
+  "total_words": 312,
+  "error_count": 3,
+  "errors": [
+    {
+      "incorrect_word": "teh",
+      "clean_word": "teh",
+      "suggestions": ["the", "ten", "tea"],
+      "page": 1,
+      "location": {"x_min": 72.0, "y_min": 100.0, "x_max": 92.5, "y_max": 115.0}
+    }
+  ],
+  "annotated_doc_b64": "<base64-encoded PDF or PNG bytes>"
+}
+```
+
+**Decoding the annotated document**
+
+```python
+import base64, pathlib
+data = response.json()
+raw = base64.b64decode(data["annotated_doc_b64"])
+pathlib.Path(f"annotated.{data['format']}").write_bytes(raw)
+```
+
+**Error responses**
+
+| Code | Cause |
+|---|---|
+| `400 Bad Request` | Empty file or unreadable content |
+| `413 Request Entity Too Large` | File exceeds 20 MB |
+| `415 Unsupported Media Type` | Format is not PDF, PNG, or JPG |
+| `500 Internal Server Error` | OCR or annotation processing failure |
+
+---
+
 ## Testing
 
 ```bash
 uv run pytest
 ```
 
-All tests mock the LLM — no API credits are consumed and the suite is fully
-deterministic.
+All tests mock the LLM and OCR engine — no API credits are consumed and the
+suite is fully deterministic.
 
 ```
 tests/test_evaluate.py — 13 tests
@@ -197,6 +268,14 @@ tests/test_generate.py — 14 tests
   TestGenerateValidRequests   — happy-path, schema, multi-file, filters
   TestGenerateInputValidation — 422/415 on bad input or non-PDF
   TestGenerateErrorHandling   — 502 on LLM failure, 422 on bad PDF
+
+tests/test_analyze.py — 26 tests
+  TestGetFileFormat           — pdf/png/jpg/jpeg/unsupported detection
+  TestCleanToken              — punctuation stripping, digit/caps/special filters
+  TestEstimateWordBoxes       — word count, key presence, page propagation
+  TestFindSpellingErrors      — misspelling detection, correct words, filters
+  TestAnalyzeEndpoint         — HTTP 200 for PNG/PDF, base64 validity,
+                                415 unsupported, 400 empty, schema conformance
 ```
 
 ---
@@ -214,6 +293,11 @@ supports JSON-schema structured output, low latency.
 **Why semantic LLM evaluation (not keyword matching)?**  
 Keyword matching fails for paraphrasing, abbreviations, and multilingual answers.
 An LLM evaluates _meaning_, which is what a human teacher would do.
+
+**Why rule-based spellcheck for `/analyze` (not LLM)?**  
+A rule-based checker (pyspellchecker) is fast, cheap, deterministic, and
+requires zero API calls. The LLM is reserved for the Phase 4 bonus disambiguation
+step (names vs. typos).
 
 ---
 
@@ -246,12 +330,28 @@ app/services/pdf.py          ← pypdf text extraction (shared utility)
       ▼
 app/services/generator.py    ← LangGraph flow (thread-pool executor)
       │
-      ├─► Node 1: extract_patterns  (topics, question types, difficulty signals)
-      ├─► Node 2: generate_questions (structured LLM → _GeneratedSet)
-      └─► Conditional retry (max 1) if question count < requested
+      ├─► Node 1: extract_questions  (per-question extraction + metadata)
+      ├─► Node 2: analyze_patterns   (recurring topics, frequency, difficulty)
+      ├─► Node 3: generate_questions (raw question text, conditional retry ×1)
+      └─► Node 4: assign_answers     (model answers + marking notes)
       │
       ▼
 app/core/llm.py + app/core/config.py
+
+POST /analyze
+      │
+      ▼
+app/routers/analyze.py         ← multipart upload, format/size guards
+      │
+      ▼
+app/services/ocr_spellcheck.py ← pipeline (thread-pool executor)
+      │
+      ├─► RapidOCR             → word tokens + bounding boxes per page
+      ├─► pyspellchecker       → misspelling detection + candidate suggestions
+      └─► PyMuPDF / Pillow     → highlight annotations on PDF / image
+      │
+      ▼
+AnalyzeResponse (errors list + base64-encoded annotated document)
 ```
 
 ---
@@ -261,13 +361,15 @@ app/core/llm.py + app/core/config.py
 - `/evaluate` — single-turn; no iterative refinement or conversation history.
 - `/generate` — PDF must contain extractable text (scanned image-only PDFs not yet supported).
 - `/generate` — LangGraph retry is capped at 1 to limit cost; very large `count` values may return fewer questions than requested.
+- `/analyze` — word-box coordinates are estimated by proportional character position (RapidOCR returns line-level polygons); accuracy degrades on non-monospaced fonts.
+- `/analyze` — pyspellchecker uses a frequency-based English dictionary; domain-specific terms and proper nouns are flagged as errors (Phase 4 bonus will add disambiguation).
 - No rate-limit retry logic — a busy OpenRouter key surfaces as 502.
 
 ## Suggested Future Improvements
 
 - Per-subject prompt templates for `/evaluate` (Phase 4 bonus).
 - Duplicate/similarity detection for `/generate` (Phase 4 bonus).
-- OCR support for scanned PDFs in `/generate` (shared with Phase 3).
+- Name/abbreviation/technical-term disambiguation for `/analyze` (Phase 4 bonus).
 - Async OpenRouter client (avoid thread-pool overhead).
 - Structured logging + request tracing (e.g. OpenTelemetry).
 - Auth middleware for production deployment.

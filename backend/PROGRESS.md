@@ -6,8 +6,8 @@ This file tracks live status. It changes constantly as work happens — the stab
 
 ## Current Status
 
-**Active phase:** Phase 3 — Core `/analyze` (to do)
-**Last updated:** 2026-08-16
+**Active phase:** Phase 4 — Bonus Features (to do)
+**Last updated:** 2026-08-17
 
 ---
 
@@ -37,15 +37,15 @@ This file tracks live status. It changes constantly as work happens — the stab
 - [x] Tests rewritten: 10 mocked tests covering each node in isolation, integrated pipeline, count-cap, HTTP 200, HTTP 415
 - [x] README updated with Phase 2 API reference, architecture diagram, test summary
 
-## Phase 3 — Core `/analyze` (Challenge 3)
-- [ ] PDF/JPG/PNG upload handling
-- [ ] OCR extraction wired up
-- [ ] Rule-based spellcheck (e.g. pyspellchecker/symspellpy)
-- [ ] Error highlighting on document
-- [ ] Annotated PDF/image output preserving layout
-- [ ] `{incorrect_word, suggestion, location}` list returned
-- [ ] Tests written
-- [ ] README updated with Phase 3 setup/run instructions
+## Phase 3 — Core `/analyze` (Challenge 3) ✅
+- [x] PDF/JPG/PNG upload handling (20 MB cap, format guard via extension)
+- [x] OCR extraction wired up (RapidOCR → per-word bounding boxes via proportional estimation)
+- [x] Rule-based spellcheck (pyspellchecker; skips digits, ALL-CAPS, single chars, special chars)
+- [x] Error highlighting on document — PDF: native PyMuPDF highlight annotations; image: PIL red rectangles
+- [x] Annotated PDF/image output returned as base64 string in JSON response
+- [x] `{incorrect_word, clean_word, suggestions, page, location}` list returned
+- [x] 26 tests written and passing (unit + HTTP integration, fully mocked OCR)
+- [x] README updated with Phase 3 API reference, architecture, limitations
 
 ## Phase 4 — Bonus Features
 - [ ] Challenge 1 bonus: subject-specific evaluation criteria (math/science/English/general)
@@ -101,5 +101,11 @@ This file tracks live status. It changes constantly as work happens — the stab
 - **2026-08-16** — Cleaned up Phase 2: removed `subject` and `level` from input parameters,
   prompts, graph state, and response schemas. Stripped excessive comments and trimmed test suite
   to focus on core pipeline, endpoint integration, error cases, and stream extraction.
-
-
+- **2026-08-17** — Phase 3 complete. Implemented `app/schemas/analyze.py`,
+  `app/services/ocr_spellcheck.py`, `app/routers/analyze.py`. Router registered
+  in `app/main.py` (version bumped to 0.3.0). Pipeline: RapidOCR (PDF rendered
+  at 150 dpi via PyMuPDF; images passed directly) → proportional word-box
+  estimation → pyspellchecker rule-based detection → PyMuPDF highlight
+  annotations (PDF) / PIL red-rectangle overlay (image). Annotated document
+  returned as base64 in JSON. 26 tests written and passing. README and PROGRESS
+  updated.
