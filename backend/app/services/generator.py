@@ -22,8 +22,7 @@ from app.schemas.generate import (
     _RawQuestion,
     _RawQuestionList,
 )
-from app.services.pdf import extract_text_from_pdf
-from app.services.utils import extract_json
+from app.services.utils import extract_json, extract_text_from_pdf
 
 _MAX_RETRIES = 1
 
